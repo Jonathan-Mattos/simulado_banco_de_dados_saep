@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulado Banco de Dados - SAEP - Firjan Senai Caxias</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-green: #36a832;
+            --external-bg: #17319b; 
+            --white: #ffffff;
+            --text-main: #2d3436;
+            --correct-green: #27ae60;
+            --wrong-red: #d63031;
+            --timer-red: #e62222;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--external-bg);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: var(--white);
+            max-width: 800px;
+            width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            padding: 30px;
+            position: relative;
+        }
+
+        .header-title {
+            color: white;
+            text-align: center;
+            margin-bottom: 25px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .timer-box {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            background: #f8f9fa;
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 2px solid #eee;
+            color: var(--timer-red);
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 10px;
+            background: #eee;
+            border-radius: 5px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--primary-green);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .question-text {
+            font-size: 1.25rem;
+            color: var(--text-main);
+            margin-bottom: 25px;
+            line-height: 1.5;
+            font-weight: 600;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        .option-card {
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            font-size: 1.05rem;
+        }
+
+        .option-card:hover {
+            border-color: var(--primary-green);
+            background-color: #f0fff0;
+        }
+
+        .option-card.selected {
+            background-color: var(--primary-green);
+            color: white;
+            border-color: var(--primary-green);
+        }
+
+        .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .btn-next { background-color: var(--primary-green); color: white; }
+        .btn-prev { background-color: #636e72; color: white; }
+        .btn-finish { background-color: #2d3436; color: white; }
+
+        #result-screen { display: none; text-align: center; }
+        .chart-container { max-width: 300px; margin: 20px auto; }
+        
+        .review-area { text-align: left; margin-top: 30px; border-top: 2px solid #eee; padding-top: 20px; }
+        .review-item { margin-bottom: 25px; padding: 15px; border-radius: 8px; background: #fafafa; }
+        .explanation-box { 
+            margin-top: 10px; 
+            padding: 10px; 
+            border-left: 4px solid var(--primary-green); 
+            background: #e8f5e9;
+            font-style: italic;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="header-title">Simulado SAEP - Banco de Dados</h1>
+
+    <div class="container">
+        <div class="timer-box">⏳ <span id="timer">02:00:00</span></div>
+
+        <div id="quiz-content">
+            <div class="progress-container"><div class="progress-bar" id="progressBar"></div></div>
+            <div id="questionNumber" style="font-weight: bold; color: #666; margin-bottom: 10px;"></div>
+            <div class="question-text" id="questionText"></div>
+            <div class="options-grid" id="optionsGrid"></div>
+
+            <div class="nav-buttons">
+                <button class="btn-prev" onclick="prevQuestion()" id="prevBtn">Anterior</button>
+                <button class="btn-next" onclick="nextQuestion()" id="nextBtn">Próxima</button>
+                <button class="btn-finish" onclick="finishQuiz()" id="finishBtn" style="display:none;">Finalizar</button>
+            </div>
+        </div>
+
+        <div id="result-screen">
+            <h2>Resultado Final</h2>
+            <div class="chart-container"><canvas id="scoreChart"></canvas></div>
+            <h3 id="finalScore"></h3>
+            <div id="performanceMessage" style="font-size: 1.2rem; margin: 20px 0;"></div>
+            <button class="btn-next" onclick="location.reload()">Refazer Simulado</button>
+            <div class="review-area" id="reviewArea"></div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                q: "Uma pequena oficina mecânica decidiu organizar seus dados. O proprietário anotou que o cliente 'João Silva' possui o CPF '123.456.789-00'. Qual conceito define essa união de dados com significado útil?",
+                options: ["Conhecimento.", "Informação.", "Metadado.", "SGBD."],
+                correct: 1,
+                exp: "Informação é o dado processado e com significado dentro de um contexto."
+            },
+            {
+                q: "Qual ação de modelagem resolve uma relação de muitos-para-muitos (n:n) entre LIVRO e AUTOR?",
+                options: ["Criar uma chave estrangeira de Autor em Livro.", "Inserir uma lista de autores em um campo de texto.", "Criar uma tabela associativa com as chaves primárias de ambos.", "Adicionar o código do livro na tabela de Autores."],
+                correct: 2,
+                exp: "Relações n:n exigem uma tabela intermediária (associativa) para manter a integridade."
+            },
+            {
+                q: "Qual comando da sublinguagem DCL remove permanentemente o acesso de um usuário a uma tabela?",
+                options: ["DELETE.", "DROP.", "REVOKE.", "DENY."],
+                correct: 2,
+                exp: "O comando REVOKE é utilizado para remover permissões previamente concedidas."
+            },
+            {
+                q: "Qual nível de normalização deve ser aplicado para separar os dados do cliente dos dados do pedido, eliminando redundâncias parciais?",
+                options: ["Primeira Forma Normal (1FN).", "Segunda Forma Normal (2FN).", "Terceira Forma Normal (3FN).", "Forma Normal de Boyce-Codd."],
+                correct: 1,
+                exp: "A 2FN exige que atributos não chave dependam da chave primária total, eliminando dependências parciais."
+            },
+            {
+                q: "Qual comando SQL garante que as alterações sejam confirmadas permanentemente no banco após o sucesso das operações?",
+                options: ["SAVEPOINT.", "ROLLBACK.", "COMMIT.", "TRANSACTION."],
+                correct: 2,
+                exp: "O COMMIT encerra a transação salvando as alterações de forma definitiva."
+            },
+            {
+                q: "Qual nível de abstração utiliza retângulos para entidades e losangos para relacionamentos, focado no entendimento do negócio?",
+                options: ["Modelo Físico.", "Modelo Lógico.", "Modelo Conceitual.", "Modelo de Implementação."],
+                correct: 2,
+                exp: "O Modelo Conceitual é o nível de mais alta abstração (MER)."
+            },
+            {
+                q: "Como é tecnicamente chamada a restrição que garante a unicidade e identificação de cada registro na tabela?",
+                options: ["Chave Estrangeira.", "Chave Primária.", "Chave Alternativa.", "Índice Secundário."],
+                correct: 1,
+                exp: "A Chave Primária (Primary Key) garante a unicidade de cada registro."
+            },
+            {
+                q: "Para normalizar uma estrutura onde CATEGORIA_DESCRIÇÃO está na tabela PRODUTOS seguindo a 3FN, o que deve ser feito?",
+                options: ["Mudar para chave primária composta.", "Criar uma tabela Categoria e referenciar sua ID em Produtos.", "Aplicar comando UPDATE.", "Indexar a coluna."],
+                correct: 1,
+                exp: "A 3FN elimina dependências transitivas, movendo descrições para tabelas próprias."
+            },
+            {
+                q: "Qual comando SQL é um comando DDL usado para criar novos objetos (tabelas) no banco de dados?",
+                options: ["ALTER TABLE.", "CREATE TABLE.", "INSERT INTO.", "UPDATE TABLE."],
+                correct: 1,
+                exp: "CREATE TABLE define a estrutura de novos objetos no banco."
+            },
+            {
+                q: "Qual a sigla do software responsável pelo controle e acesso aos dados de uma empresa?",
+                options: ["SQL.", "SGBD.", "DBA.", "MER."],
+                correct: 1,
+                exp: "SGBD (Sistema Gerenciador de Banco de Dados) é o software controlador."
+            },
+            {
+                q: "Qual componente estabelece o vínculo de integridade entre as tabelas ALUNOS e TURMAS no modelo relacional?",
+                options: ["Chave Primária.", "Atributo Composto.", "Chave Estrangeira.", "Chave Candidata."],
+                correct: 2,
+                exp: "A Chave Estrangeira (Foreign Key) estabelece a relação entre duas tabelas."
+            },
+            {
+                q: "Qual cláusula SQL combina dados de tabelas relacionadas (como PRODUTOS e FORNECEDORES) em uma única consulta?",
+                options: ["GROUP BY.", "ORDER BY.", "JOIN.", "UNION."],
+                correct: 2,
+                exp: "A cláusula JOIN é utilizada para consultar dados de tabelas relacionadas."
+            },
+            {
+                q: "Na tabela CONSULTAS, se a data de nascimento depende do ID_Paciente e não da PK da consulta, como atingir a 2FN?",
+                options: ["Criar um índice.", "Mover a Data de Nascimento para uma tabela de Pacientes.", "Mudar a Chave Primária.", "Aplicar NOT NULL."],
+                correct: 1,
+                exp: "A 2FN resolve dependências parciais movendo dados para a entidade correta."
+            },
+            {
+                q: "Em um banco de dados relacional, o que as 'Entidades' do modelo conceitual se tornam?",
+                options: ["Linhas.", "Tabelas.", "Colunas.", "Registros."],
+                correct: 1,
+                exp: "Entidades tornam-se tabelas no modelo relacional implementado."
+            },
+            {
+                q: "Qual comando DML deve ser utilizado para modificar dados existentes em uma tabela?",
+                options: ["MODIFY.", "UPDATE.", "ALTER.", "SELECT."],
+                correct: 1,
+                exp: "O comando UPDATE modifica valores de registros existentes."
+            },
+            {
+                q: "Qual restrição de integridade impede que um campo (como CRM) seja gravado sem um valor atribuído?",
+                options: ["UNIQUE.", "CHECK.", "NOT NULL.", "DEFAULT."],
+                correct: 2,
+                exp: "NOT NULL torna o preenchimento do campo obrigatório."
+            },
+            {
+                q: "Qual cláusula SQL permite filtrar registros baseando-se em condições específicas?",
+                options: ["HAVING.", "WHERE.", "GROUP BY.", "ORDER BY."],
+                correct: 1,
+                exp: "A cláusula WHERE filtra as linhas que satisfazem a condição."
+            },
+            {
+                q: "Se um campo depende de outro que não é a chave primária, qual forma normal deve ser aplicada?",
+                options: ["1FN.", "2FN.", "3FN.", "4FN."],
+                correct: 2,
+                exp: "A 3FN elimina dependências transitivas entre atributos não chave."
+            },
+            {
+                q: "Qual das opções abaixo designa tecnicamente softwares como MySQL, PostgreSQL e SQL Server?",
+                options: ["Linguagens.", "Sistemas Operativos.", "SGBD.", "Modelos."],
+                correct: 2,
+                exp: "São Sistemas Gerenciadores de Banco de Dados Relacionais."
+            },
+            {
+                q: "Qual o comando DML padrão para remoção de registros (linhas) de uma tabela?",
+                options: ["DROP TABLE.", "REMOVE.", "DELETE.", "TRUNCATE."],
+                correct: 2,
+                exp: "O comando DELETE exclui dados das linhas."
+            },
+            {
+                q: "Qual JOIN mantém todos os registros da tabela à esquerda, mesmo sem correspondência na direita?",
+                options: ["INNER JOIN.", "LEFT JOIN.", "CROSS JOIN.", "FULL JOIN."],
+                correct: 1,
+                exp: "O LEFT JOIN garante a presença de todos os dados da tabela primária (esquerda)."
+            },
+            {
+                q: "Qual característica define que os valores em um campo devem ser indivisíveis?",
+                options: ["Cardinalidade.", "Atomicidade.", "Redundância.", "Integridade."],
+                correct: 1,
+                exp: "A atomicidade (1FN) exige que o dado seja indivisível."
+            },
+            {
+                q: "Um veículo pode ter vários motoristas e um motorista vários veículos. Qual a cardinalidade?",
+                options: ["1:1.", "1:N.", "N:1.", "N:N."],
+                correct: 3,
+                exp: "N:N ocorre quando ambos os lados possuem associações múltiplas."
+            },
+            {
+                q: "Qual comando DCL é utilizado para atribuir privilégios de acesso aos usuários?",
+                options: ["ALLOW.", "PERMIT.", "GRANT.", "ASSIGN."],
+                correct: 2,
+                exp: "O comando GRANT concede permissões de acesso."
+            },
+            {
+                q: "Qual combinação organiza os dados de forma decrescente (do maior para o menor)?",
+                options: ["ORDER BY ASC.", "SORT BY DESC.", "ORDER BY DESC.", "GROUP BY DESC."],
+                correct: 2,
+                exp: "ORDER BY com o parâmetro DESC organiza de forma decrescente."
+            },
+            {
+                q: "Qual mecanismo garante que chaves estrangeiras apontem sempre para chaves primárias válidas?",
+                options: ["Domínio.", "Integridade Referencial.", "Entidade.", "Normalização."],
+                correct: 1,
+                exp: "A Integridade Referencial evita 'filhos órfãos' no banco."
+            },
+            {
+                q: "Qual o nome do campo que exige valores exclusivos (como Email), mas não é a chave primária?",
+                options: ["Chave Estrangeira.", "Chave Alternativa (Unique Key).", "Chave Composta.", "Atributo Multivalorado."],
+                correct: 1,
+                exp: "Unique Keys garantem unicidade em campos que não são a PK principal."
+            },
+            {
+                q: "Para seguir a 1FN, o que fazer com a coluna 'Cidade - Estado'?",
+                options: ["Criar índice.", "Dividir em duas colunas separadas.", "Nova tabela.", "Mudar para BLOB."],
+                correct: 1,
+                exp: "A 1FN exige atomicidade (dividir campos compostos)."
+            },
+            {
+                q: "Qual função de agregação realiza a soma aritmética de valores numéricos de uma coluna?",
+                options: ["COUNT().", "AVG().", "SUM().", "TOTAL()."],
+                correct: 2,
+                exp: "SUM() é a função para somatórios."
+            },
+            {
+                q: "Qual propriedade ACID garante que a transação seja um 'tudo ou nada'?",
+                options: ["Durabilidade.", "Isolamento.", "Consistência.", "Atomicidade."],
+                correct: 3,
+                exp: "A Atomicidade garante que a transação falhe por completo se um passo falhar."
+            },
+            {
+                q: "Em qual etapa do projeto os tipos de dados técnicos (int, date) são definidos?",
+                options: ["Conceitual.", "Lógico.", "Requisitos.", "Sinônimos."],
+                correct: 1,
+                exp: "O Modelo Lógico traduz o negócio para termos técnicos do banco."
+            },
+            {
+                q: "Qual objeto acelera a localização de registros em tabelas com milhões de linhas?",
+                options: ["View.", "Trigger.", "Index (Índice).", "Constraint."],
+                correct: 2,
+                exp: "Índices funcionam como sumários para busca rápida."
+            },
+            {
+                q: "Qual a sintaxe correta para atualizar o endereço de um cliente específico?",
+                options: ["UPDATE CLIENTES SET ENDERECO = 'Rua A' WHERE ID = 150.", "UPDATE CLIENTES SET ENDERECO = 'Rua A' AND ID = 150.", "CHANGE CLIENTES.", "UPDATE WHERE."],
+                correct: 0,
+                exp: "Sintaxe correta: UPDATE [tabela] SET [coluna=valor] WHERE [condição]."
+            },
+            {
+                q: "Qual elemento abaixo é classificado puramente como um 'Dado' isolado?",
+                options: ["Relatório mensal.", "O número '45' sem contexto.", "Lista de clientes.", "Gráfico anual."],
+                correct: 1,
+                exp: "O Dado é o elemento bruto sem interpretação."
+            },
+            {
+                q: "Qual comando DDL remove permanentemente a tabela e toda a sua estrutura do banco?",
+                options: ["DELETE TABLE.", "CLEAR TABLE.", "DROP TABLE.", "REMOVE TABLE."],
+                correct: 2,
+                exp: "DROP TABLE exclui o objeto por completo."
+            },
+            {
+                q: "Como implementar um relacionamento N:N no Modelo Lógico?",
+                options: ["FK simples.", "Criar tabela intermediária (de ligação).", "Tabela única gigante.", "PK composta."],
+                correct: 1,
+                exp: "Muitos-para-muitos exige uma tabela associativa."
+            },
+            {
+                q: "Qual palavra-chave elimina linhas duplicadas do conjunto de resultados de um SELECT?",
+                options: ["UNIQUE.", "GROUP BY.", "DISTINCT.", "SINGLE."],
+                correct: 2,
+                exp: "DISTINCT filtra apenas valores únicos na consulta."
+            },
+            {
+                q: "Qual o resultado prático de um ROLLBACK em uma transação?",
+                options: ["Salvar dados.", "Limpar lixeira.", "Cancelar alterações e voltar ao estado anterior.", "Mudar estrutura."],
+                correct: 2,
+                exp: "ROLLBACK desfaz o que não foi confirmado pelo COMMIT."
+            },
+            {
+                q: "Qual a melhor prática de modelagem para o atributo IDADE?",
+                options: ["Atualizar manual.", "Substituir por Data de Nascimento.", "Mudar para PK.", "Tabela separada."],
+                correct: 1,
+                exp: "Deve-se armazenar dados estáticos para calcular derivados."
+            },
+            {
+                q: "Qual comando SQL insere um novo registro em uma tabela?",
+                options: ["ADD INTO.", "INSERT INTO.", "UPDATE ADD.", "NEW REGISTRY."],
+                correct: 1,
+                exp: "INSERT INTO é a instrução padrão para novos registros."
+            }
+        ];
+
+        let currentQuestion = 0;
+        let selectedAnswers = new Array(questions.length).fill(null);
+        let timeLeft = 7200; // 120 minutos em segundos (2 horas)
+        let timerInterval;
+
+        function startTimer() {
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            const hours = Math.floor(timeLeft / 3600);
+            const minutes = Math.floor((timeLeft % 3600) / 60);
+            const seconds = timeLeft % 60;
+
+            const hDisplay = hours < 10 ? "0" + hours : hours;
+            const mDisplay = minutes < 10 ? "0" + minutes : minutes;
+            const sDisplay = seconds < 10 ? "0" + seconds : seconds;
+
+            document.getElementById("timer").innerText = `${hDisplay}:${mDisplay}:${sDisplay}`;
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                finishQuiz();
+            } else {
+                timeLeft--;
+            }
+        }
+
+        function loadQuestion() {
+            const q = questions[currentQuestion];
+            document.getElementById("questionNumber").innerText = `Questão ${currentQuestion + 1} de ${questions.length}`;
+            document.getElementById("questionText").innerText = q.q;
+            
+            const grid = document.getElementById("optionsGrid");
+            grid.innerHTML = "";
+            
+            q.options.forEach((opt, i) => {
+                const card = document.createElement("div");
+                card.className = `option-card ${selectedAnswers[currentQuestion] === i ? 'selected' : ''}`;
+                card.innerText = `${String.fromCharCode(65 + i)}) ${opt}`;
+                card.onclick = () => selectOption(i);
+                grid.appendChild(card);
+            });
+
+            document.getElementById("progressBar").style.width = `${((currentQuestion + 1) / questions.length) * 100}%`;
+            document.getElementById("prevBtn").disabled = currentQuestion === 0;
+            
+            if (currentQuestion === questions.length - 1) {
+                document.getElementById("nextBtn").style.display = "none";
+                document.getElementById("finishBtn").style.display = "block";
+            } else {
+                document.getElementById("nextBtn").style.display = "block";
+                document.getElementById("finishBtn").style.display = "none";
+            }
+        }
+
+        function selectOption(index) {
+            selectedAnswers[currentQuestion] = index;
+            loadQuestion();
+        }
+
+        function nextQuestion() {
+            if (currentQuestion < questions.length - 1) {
+                currentQuestion++;
+                loadQuestion();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuestion > 0) {
+                currentQuestion--;
+                loadQuestion();
+            }
+        }
+
+        function finishQuiz() {
+            clearInterval(timerInterval);
+            let score = 0;
+            let reviewHtml = "";
+            const total = questions.length;
+
+            questions.forEach((q, i) => {
+                if (selectedAnswers[i] === q.correct) {
+                    score++;
+                } else {
+                    reviewHtml += `<div class='review-item'>
+                        <strong>Questão ${i+1}:</strong> ${q.q}<br>
+                        Sua resposta: <span style="color:var(--wrong-red); font-weight:bold;">${selectedAnswers[i] !== null ? q.options[selectedAnswers[i]] : 'Não respondida'}</span><br>
+                        Correta: <span style="color:var(--correct-green); font-weight:bold;">${q.options[q.correct]}</span>
+                        <div class="explanation-box"><b>Explicação:</b> ${q.exp}</div></div>`;
+                }
+            });
+
+            document.getElementById("quiz-content").style.display = "none";
+            document.querySelector(".timer-box").style.display = "none";
+            document.getElementById("result-screen").style.display = "block";
+            
+            const passScore = Math.ceil(total * 0.8); // 80%
+            const finalScoreElement = document.getElementById("finalScore");
+            finalScoreElement.innerText = `Pontuação: ${score} de ${total}`;
+
+            const perfMessage = document.getElementById("performanceMessage");
+            if(score >= passScore) {
+                perfMessage.innerHTML = `<b style="color:var(--correct-green)">APROVADO!</b> Você atingiu ${(score/total*100).toFixed(1)}% de aproveitamento.`;
+            } else {
+                perfMessage.innerHTML = `<b style="color:var(--wrong-red)">REPROVADO.</b> Você precisa de ${passScore} acertos (80%) para passar.`;
+            }
+
+            new Chart(document.getElementById('scoreChart'), {
+                type: 'pie',
+                data: {
+                    labels: ['Acertos', 'Erros'],
+                    datasets: [{
+                        data: [score, total - score],
+                        backgroundColor: ['#27ae60', '#d63031'],
+                        borderWidth: 0
+                    }]
+                }
+            });
+
+            document.getElementById("reviewArea").innerHTML = "<h3>Revisão de Erros:</h3>" + (reviewHtml || "<p>Nenhum erro cometido!</p>");
+        }
+
+        // Inicialização
+        startTimer();
+        loadQuestion();
+    </script>
+</body>
+</html>
